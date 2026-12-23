@@ -15,12 +15,23 @@ def print_plan(folder, moves):
     print(f"\n{len(moves)} file(s) to move")
 
 
+def confirm(question):
+    try:
+        answer = input(f"{question} [y/N] ")
+    except EOFError:
+        return False
+    return answer.strip().lower() in ("y", "yes")
+
+
 def cmd_sort(args):
     folder = Path(args.path).expanduser().resolve()
     moves = build_plan(folder, scan(folder), args.by)
     print_plan(folder, moves)
     if not moves or args.dry_run:
         return 0
+    if not args.yes and not confirm("Move these files?"):
+        print("Cancelled.")
+        return 1
     for m in moves:
         m.dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(str(m.src), str(m.dst))
@@ -36,6 +47,7 @@ def main(argv=None):
     p.add_argument("path")
     p.add_argument("--by", choices=["type", "date", "both"], default="both")
     p.add_argument("--dry-run", action="store_true", help="only show the plan")
+    p.add_argument("-y", "--yes", action="store_true", help="do not ask, just move")
     p.set_defaults(func=cmd_sort)
 
     args = parser.parse_args(argv)
