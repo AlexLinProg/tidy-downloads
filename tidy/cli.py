@@ -2,6 +2,7 @@ import argparse
 import shutil
 from pathlib import Path
 
+from .dupes import find_duplicates
 from .planner import build_plan
 from .scan import scan
 
@@ -39,6 +40,30 @@ def cmd_sort(args):
     return 0
 
 
+def human_size(n):
+    for unit in ("B", "KB", "MB", "GB"):
+        if n < 1024 or unit == "GB":
+            return f"{n:.0f} {unit}" if unit == "B" else f"{n:.1f} {unit}"
+        n /= 1024
+
+
+def cmd_dupes(args):
+    folder = Path(args.path).expanduser().resolve()
+    groups = find_duplicates(scan(folder))
+    if not groups:
+        print("No duplicates found.")
+        return 0
+    wasted = 0
+    for group in groups:
+        keep, *extra = group
+        print(f"{keep.path.name}  ({human_size(keep.size)})")
+        for info in extra:
+            print(f"  same: {info.path.name}")
+            wasted += info.size
+    print(f"\n{len(groups)} group(s), {human_size(wasted)} can be freed")
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="tidy", description="Sort a downloads folder.")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -49,6 +74,10 @@ def main(argv=None):
     p.add_argument("--dry-run", action="store_true", help="only show the plan")
     p.add_argument("-y", "--yes", action="store_true", help="do not ask, just move")
     p.set_defaults(func=cmd_sort)
+
+    p = sub.add_parser("dupes", help="show duplicate files")
+    p.add_argument("path")
+    p.set_defaults(func=cmd_dupes)
 
     args = parser.parse_args(argv)
     return args.func(args)
