@@ -3,6 +3,8 @@ from pathlib import Path
 
 from .rules import category_for
 
+DUPES_DIR = "_duplicates"
+
 
 @dataclass
 class Move:
@@ -31,11 +33,17 @@ def free_name(dst, taken):
         n += 1
 
 
-def build_plan(folder, files, by="both"):
+def build_plan(folder, files, by="both", extra_copies=()):
+    """extra_copies - paths of duplicate files, they go to _duplicates/ instead"""
+    extra = set(extra_copies)
     moves = []
     taken = set()
     for info in files:
-        dst = free_name(target_dir(folder, info, by) / info.path.name, taken)
+        if info.path in extra:
+            base = Path(folder) / DUPES_DIR
+        else:
+            base = target_dir(folder, info, by)
+        dst = free_name(base / info.path.name, taken)
         taken.add(dst)
         moves.append(Move(info.path, dst))
     return moves

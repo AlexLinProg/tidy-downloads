@@ -26,7 +26,12 @@ def confirm(question):
 
 def cmd_sort(args):
     folder = Path(args.path).expanduser().resolve()
-    moves = build_plan(folder, scan(folder), args.by)
+    files = scan(folder)
+    extra = []
+    if args.dupes:
+        for group in find_duplicates(files):
+            extra += [info.path for info in group[1:]]
+    moves = build_plan(folder, files, args.by, extra)
     print_plan(folder, moves)
     if not moves or args.dry_run:
         return 0
@@ -72,6 +77,8 @@ def main(argv=None):
     p.add_argument("path")
     p.add_argument("--by", choices=["type", "date", "both"], default="both")
     p.add_argument("--dry-run", action="store_true", help="only show the plan")
+    p.add_argument("--dupes", action="store_true",
+                   help="move extra copies of the same file to _duplicates/")
     p.add_argument("-y", "--yes", action="store_true", help="do not ask, just move")
     p.set_defaults(func=cmd_sort)
 
