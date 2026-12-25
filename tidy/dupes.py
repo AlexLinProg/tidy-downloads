@@ -32,7 +32,9 @@ def find_duplicates(files):
             by_hash[file_hash(info.path)].append(info)
         for group in by_hash.values():
             if len(group) > 1:
-                group.sort(key=lambda i: (i.mtime, i.path.name))
+                # same time is common after copying, then keep the shorter name,
+                # so "photo.jpg" stays and "photo (1).jpg" goes
+                group.sort(key=lambda i: (i.mtime, len(i.path.name), i.path.name))
                 groups.append(group)
     groups.sort(key=lambda g: g[0].path.name)
     return groups
