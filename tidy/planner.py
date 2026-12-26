@@ -21,13 +21,22 @@ def target_dir(folder, info, by):
     return Path(folder).joinpath(*parts)
 
 
+def split_ext(name):
+    for double in (".tar.gz", ".tar.bz2", ".tar.xz"):
+        if name.lower().endswith(double):
+            return name[: -len(double)], name[-len(double):]
+    p = Path(name)
+    return p.stem, p.suffix
+
+
 def free_name(dst, taken):
     """report.pdf -> report (1).pdf if the name is already used"""
     if not dst.exists() and dst not in taken:
         return dst
+    stem, ext = split_ext(dst.name)
     n = 1
     while True:
-        cand = dst.with_name(f"{dst.stem} ({n}){dst.suffix}")
+        cand = dst.with_name(f"{stem} ({n}){ext}")
         if not cand.exists() and cand not in taken:
             return cand
         n += 1
