@@ -40,13 +40,23 @@ def cmd_sort(args):
         print("Cancelled.")
         return 1
     done = []
+    failed = 0
     for m in moves:
-        m.dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.move(str(m.src), str(m.dst))
+        try:
+            m.dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(m.src), str(m.dst))
+        except OSError as e:
+            # file is open in other program, no rights and so on - skip it
+            print(f"  skip {m.src.name}: {e.strerror or e}")
+            failed += 1
+            continue
         done.append((m.src, m.dst))
-    journal.save(folder, done)
-    print("Done. Changed your mind? Run: python -m tidy undo " + str(folder))
-    return 0
+    if done:
+        journal.save(folder, done)
+    print(f"Moved {len(done)} file(s)" + (f", {failed} skipped" if failed else "") + ".")
+    if done:
+        print("Changed your mind? Run: python -m tidy undo " + str(folder))
+    return 1 if failed else 0
 
 
 def remove_empty_dirs(folder, dirs):
@@ -67,12 +77,26 @@ def cmd_undo(args):
     if not args.yes and not confirm("Put them back?"):
         print("Cancelled.")
         return 1
+    problems = 0
     for src, dst in reversed(data["moves"]):
-        shutil.move(str(dst), str(src))
+        if not dst.exists():
+            print(f"  {dst.relative_to(folder)} is gone, skip")
+            problems += 1
+            continue
+        if src.exists():
+            # never overwrite, a new file with the same name may be there
+            print(f"  {src.name} already exists, leave it in {dst.parent.relative_to(folder)}")
+            problems += 1
+            continue
+        try:
+            shutil.move(str(dst), str(src))
+        except OSError as e:
+            print(f"  skip {dst.name}: {e.strerror or e}")
+            problems += 1
     remove_empty_dirs(folder, [dst.parent for _, dst in data["moves"]])
     journal.clear(folder)
-    print("Undone.")
-    return 0
+    print("Undone." if not problems else f"Undone, {problems} file(s) left as is.")
+    return 1 if problems else 0
 
 
 def human_size(n):
