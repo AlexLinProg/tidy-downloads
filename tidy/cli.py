@@ -146,4 +146,7 @@ def main(argv=None):
     p.set_defaults(func=cmd_undo)
 
     args = parser.parse_args(argv)
+    if not Path(args.path).expanduser().is_dir():
+        print(f"Not a folder: {args.path}")
+        return 2
     return args.func(args)
